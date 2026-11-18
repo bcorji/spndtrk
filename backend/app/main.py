@@ -9,6 +9,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.users import router as users_router
 from app.api.v1.transactions import router as transactions_router
 from app.api.v1.analytics import router as analytics_router
+from app.api.v1.receipts import router as receipts_router
 
 
 app = FastAPI(
@@ -44,6 +45,11 @@ app.include_router(
 
 app.include_router(
     analytics_router,
+    prefix=settings.API_V1_PREFIX,
+)
+
+app.include_router(
+    receipts_router,
     prefix=settings.API_V1_PREFIX,
 )
 
