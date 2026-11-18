@@ -44,19 +44,19 @@ async def save_receipt(file: UploadFile) -> dict:
 
     if not content:
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="The uploaded file is empty.",
         )
 
     if len(content) > MAX_SIZE:
         raise HTTPException(
-            status_code=413,
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail="Receipt exceeds the maximum allowed size.",
         )
 
     if not validate_signature(content, mime_type):
         raise HTTPException(
-            status_code=400,
+            status_code=status.HTTP_400_BAD_REQUEST,
             detail="File content does not match its declared type.",
         )
 
@@ -66,12 +66,40 @@ async def save_receipt(file: UploadFile) -> dict:
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
 
     destination = STORAGE_DIR / stored_filename
-    destination.write_bytes(content)
+
+    try:
+        from starlette.concurrency import run_in_threadpool
+
+        await run_in_threadpool(destination.write_bytes, content)
+
+    except Exception:
+        destination.unlink(missing_ok=True)
+        raise
 
     return {
         "original_filename": (file.filename or "receipt")[:255],
         "stored_filename": stored_filename,
         "mime_type": mime_type,
+        "storage_key": stored_filename,
         "file_path": str(destination),
         "size": len(content),
     }
+
+
+def get_receipt_path(storage_key: str) -> Path:
+    """
+    Resolve a receipt storage key to its physical file path.
+    Prevent path traversal outside STORAGE_DIR.
+    """
+    if not storage_key or Path(storage_key).name != storage_key:
+        raise ValueError("Invalid receipt storage key.")
+
+    path = (STORAGE_DIR / storage_key).resolve()
+
+    if not path.is_relative_to(STORAGE_DIR):
+        raise ValueError("Invalid receipt storage location.")
+
+    if not path.is_file():
+        raise FileNotFoundError("Receipt file not found.")
+
+    return path
