@@ -21,6 +21,7 @@ from app.core.dependencies import get_current_user
 
 # Adjust these imports to your project.
 from app.models import User
+from app.schemas import receipt
 
 router = APIRouter(prefix="/receipts", tags=["Receipts"])
 
@@ -81,7 +82,7 @@ async def upload_receipt(
 
 
 @router.post("/{receipt_id}/extract", response_model=ReceiptReviewResponse)
-def extract_receipt(
+async def extract_receipt(
     receipt_id: UUID,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -111,9 +112,10 @@ def extract_receipt(
             raise ValueError("No readable text found in the receipt.")
 
         # extracted = mock_extract_receipt(ocr_text)
-        extracted = extract_receipt_with_openai(ocr_text)
+        extracted = await extract_receipt_with_openai(ocr_text)
 
-        receipt.extracted_text = ocr_text
+        # Send extracted information for user review
+        receipt.extracted_data = extracted.model_dump(mode="json")
         receipt.status = ReceiptStatus.REVIEW
 
         db.commit()

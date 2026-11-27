@@ -2,9 +2,11 @@ import json
 import os
 from pathlib import Path
 from openai import AsyncOpenAI 
+from dotenv import load_dotenv
 
 from app.schemas.receipt import ReceiptExtraction
 
+load_dotenv() # Very important to load the .env file before accessing environment variables; I missed it before, which caused a lot of pain.
 
 SYSTEM_INSTRUCTIONS = """
 You extract financial information from receipt OCR text.
@@ -23,8 +25,9 @@ Rules:
 
 
 # Initialize the asynchronous OpenAI client.
+api_key= os.getenv("OPENAI_API_KEY")
 client = AsyncOpenAI(
-    api_key=os.getenv("OPENAI_API_KEY")
+    api_key=api_key
 )
 
 
